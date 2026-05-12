@@ -3,11 +3,12 @@ import type { Request, Response } from "express"
 import { sendError, sendOk } from "../lib/http.js"
 import {
   getPublishedProblemBySlug,
-  listPublishedProblems,
+  listPublishedProblemsWithSolved,
 } from "../services/problem.service.js"
 
-export async function listProblems(_req: Request, res: Response): Promise<void> {
-  const problems = await listPublishedProblems()
+export async function listProblems(req: Request, res: Response): Promise<void> {
+  const userId = res.locals.authUser?.id
+  const problems = await listPublishedProblemsWithSolved(userId)
   sendOk(res, { problems })
 }
 

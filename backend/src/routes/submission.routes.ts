@@ -8,6 +8,12 @@ import { createSubmissionSchema } from "../validators/problem.js"
 
 export const submissionRouter = Router()
 
+submissionRouter.get(
+  "/",
+  requireAuth,
+  asyncHandler(submissionController.listSubmissions)
+)
+
 submissionRouter.post(
   "/",
   requireAuth,
