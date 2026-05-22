@@ -22,7 +22,7 @@ export async function listPublishedProblemsWithSolved(userId: string | undefined
   }
 
   const solvedRows = await prisma.submission.findMany({
-    where: { userId, status: "ACCEPTED" },
+    where: { userId, verdict: "ACCEPTED" },
     distinct: ["problemId"],
     select: { problemId: true },
   })
@@ -43,7 +43,6 @@ export async function getPublishedProblemBySlug(slug: string) {
       title: true,
       description: true,
       difficulty: true,
-      constraints: true,
       examples: true,
       starterCode: true,
       tags: true,

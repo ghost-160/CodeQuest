@@ -1,12 +1,13 @@
-import type { SubmissionStatus } from "@prisma/client"
+import type { SubmissionVerdict } from "@prisma/client"
 
 import { prisma } from "../lib/prisma.js"
+import { judgeProblemSubmission } from "./execution.service.js"
 
 export async function createSubmission(input: {
   userId: string
   problemId: string
   language: string
-  code: string
+  sourceCode: string
 }) {
   const problem = await prisma.problem.findFirst({
     where: { id: input.problemId, isPublished: true },
@@ -14,13 +15,21 @@ export async function createSubmission(input: {
   })
   if (!problem) return null
 
+  const judged = await judgeProblemSubmission({
+    problemId: input.problemId,
+    language: input.language,
+    sourceCode: input.sourceCode,
+  })
+
   return prisma.submission.create({
     data: {
       userId: input.userId,
       problemId: input.problemId,
       language: input.language,
-      code: input.code,
-      status: "PENDING",
+      sourceCode: input.sourceCode,
+      verdict: judged.verdict,
+      runtime: judged.runtime,
+      memory: judged.memory,
     },
     include: {
       problem: {
@@ -30,31 +39,18 @@ export async function createSubmission(input: {
   })
 }
 
-export async function listSubmissionsForUser(
-  userId: string,
-  take = 20
-): Promise<
-  Array<{
-    id: string
-    status: SubmissionStatus
-    language: string
-    createdAt: Date
-    passedTests: number | null
-    totalTests: number | null
-    problem: { slug: string; title: string; difficulty: string }
-  }>
-> {
+export async function listSubmissionsForUser(userId: string, take = 20) {
   return prisma.submission.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
     take,
     select: {
       id: true,
-      status: true,
+      verdict: true,
       language: true,
+      runtime: true,
+      memory: true,
       createdAt: true,
-      passedTests: true,
-      totalTests: true,
       problem: {
         select: { slug: true, title: true, difficulty: true },
       },
@@ -64,7 +60,7 @@ export async function listSubmissionsForUser(
 
 export async function listSolvedProblemsForUser(userId: string, take = 12) {
   const accepted = await prisma.submission.findMany({
-    where: { userId, status: "ACCEPTED" },
+    where: { userId, verdict: "ACCEPTED" },
     orderBy: { createdAt: "desc" },
     distinct: ["problemId"],
     take,
@@ -81,4 +77,8 @@ export async function listSolvedProblemsForUser(userId: string, take = 12) {
     },
   })
   return accepted
+}
+
+export function verdictToApiStatus(verdict: SubmissionVerdict): string {
+  return verdict
 }

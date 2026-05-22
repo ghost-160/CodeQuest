@@ -1,28 +1,66 @@
 import type { Request, Response } from "express"
 
-import { sendError, sendOk } from "../lib/http.js"
-import {
-  getPublishedProblemBySlug,
-  listPublishedProblemsWithSolved,
-} from "../services/problem.service.js"
+import { prisma } from "../lib/prisma.js"
 
-export async function listProblems(req: Request, res: Response): Promise<void> {
-  const userId = res.locals.authUser?.id
-  const problems = await listPublishedProblemsWithSolved(userId)
-  sendOk(res, { problems })
+export async function getProblems(req: Request, res: Response) {
+  try {
+    const problems = await prisma.problem.findMany({
+      where: {
+        isPublished: true,
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+    })
+
+    return res.json({
+      ok: true,
+      data: problems,
+    })
+  } catch (error) {
+    console.error("[getProblems]", error)
+
+    return res.status(500).json({
+      ok: false,
+      error: "Something went wrong",
+      code: "INTERNAL",
+    })
+  }
 }
 
-export async function getProblem(req: Request, res: Response): Promise<void> {
-  const raw = req.params["slug"]
-  const slug = Array.isArray(raw) ? raw[0] : raw
-  if (!slug) {
-    sendError(res, "Missing slug", 400, { code: "BAD_REQUEST" })
-    return
+export async function getProblemBySlug(req: Request, res: Response) {
+  try {
+    const slugParam = req.params.slug
+    const slug = Array.isArray(slugParam) ? slugParam[0] : slugParam
+    if (!slug) {
+      return res.status(400).json({ ok: false, error: "Missing slug" })
+    }
+
+    const problem = await prisma.problem.findFirst({
+      where: {
+        slug,
+        isPublished: true,
+      },
+    })
+
+    if (!problem) {
+      return res.status(404).json({
+        ok: false,
+        error: "Problem not found",
+      })
+    }
+
+    return res.json({
+      ok: true,
+      data: problem,
+    })
+  } catch (error) {
+    console.error("[getProblemBySlug]", error)
+
+    return res.status(500).json({
+      ok: false,
+      error: "Something went wrong",
+      code: "INTERNAL",
+    })
   }
-  const problem = await getPublishedProblemBySlug(slug)
-  if (!problem) {
-    sendError(res, "Problem not found", 404, { code: "NOT_FOUND" })
-    return
-  }
-  sendOk(res, { problem })
 }
